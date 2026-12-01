@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Modèle 3D — Salle de classe (Bloc 2)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:wght@600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+:root{
+  --bg:#f5f4f0; --surface:#ffffff; --surface-2:#eeece6; --text:#1c1b19;
+  --muted:#5d5a54; --line:#d9d5cb; --accent:#b4531f; --accent-soft:#fdf0e6;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#16151a; --surface:#1e1d22; --surface-2:#25242a; --text:#eae7e1;
+    --muted:#a5a099; --line:#34323a; --accent:#e8874a; --accent-soft:#2c2119;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#16151a; --surface:#1e1d22; --surface-2:#25242a; --text:#eae7e1;
+  --muted:#a5a099; --line:#34323a; --accent:#e8874a; --accent-soft:#2c2119;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+  font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}
+.app{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+header{
+  padding:12px 16px;border-bottom:1px solid var(--line);background:var(--surface);
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+}
+h1{font-family:"Source Serif 4",Georgia,serif;font-size:16px;margin:0;font-weight:600;}
+.sub{color:var(--muted);font-size:12.5px;margin-top:2px}
+.controls{display:flex;gap:6px;flex-wrap:wrap}
+button{
+  background:var(--surface-2);color:var(--text);border:1px solid var(--line);
+  border-radius:7px;padding:6px 11px;font-size:12.5px;font-family:inherit;cursor:pointer;
+}
+button.active{background:var(--accent);border-color:var(--accent);color:#fff}
+main{flex:1;display:flex;min-height:0;position:relative}
+#canvas-wrap{flex:1;position:relative;min-width:0}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lbl{
+  position:absolute;transform:translate(-50%,-100%);
+  background:var(--surface);border:1px solid var(--line);border-radius:6px;
+  padding:2px 7px;font-size:11.5px;white-space:nowrap;color:var(--text);
+  box-shadow:0 1px 4px rgba(0,0,0,.15);
+}
+aside{
+  width:250px;flex-shrink:0;border-left:1px solid var(--line);background:var(--surface);
+  padding:16px;overflow-y:auto;font-size:13px;
+}
+aside h2{font-size:12.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);
+  margin:18px 0 8px;font-weight:600;}
+aside h2:first-child{margin-top:0}
+.swatch{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:7px;vertical-align:-1px}
+.legend-row{display:flex;align-items:center;margin-bottom:6px;color:var(--text)}
+.dim-row{display:flex;justify-content:space-between;margin-bottom:5px;color:var(--muted)}
+.dim-row b{color:var(--text);font-weight:500}
+.note{
+  background:var(--accent-soft);border-left:3px solid var(--accent);border-radius:0 6px 6px 0;
+  padding:9px 11px;font-size:12px;color:var(--text);line-height:1.5;margin-top:6px;
+}
+.hint{
+  position:absolute;bottom:10px;left:10px;background:var(--surface);border:1px solid var(--line);
+  border-radius:7px;padding:6px 10px;font-size:11.5px;color:var(--muted);pointer-events:none;
+}
+@media(max-width:760px){
+  main{flex-direction:column}
+  aside{width:100%;border-left:none;border-top:1px solid var(--line);max-height:38vh}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div>
+      <h1>Salle de classe — Bloc 2</h1>
+      <div class="sub">10,725 × 6,51 m · reconstruction 3D d'après relevés et croquis</div>
+    </div>
+    <div class="controls">
+      <button id="btn-ceiling">Plafond</button>
+      <button id="btn-desks" class="active">Postes</button>
+      <button id="btn-labels" class="active">Cotes</button>
+      <button id="btn-reset">Réinitialiser la vue</button>
+    </div>
+  </header>
+  <main>
+    <div id="canvas-wrap">
+      <canvas id="c"></canvas>
+      <div id="labels"></div>
+      <div class="hint">Glisser pour tourner · molette / pincer pour zoomer</div>
+    </div>
+    <aside>
+      <h2>Légende</h2>
+      <div class="legend-row"><span class="swatch" style="background:#7a5a9e"></span>Mur violet (sud-ouest)</div>
+      <div class="legend-row"><span class="swatch" style="background:#c9c5bb"></span>Murs clairs</div>
+      <div class="legend-row"><span class="swatch" style="background:#2f2f2f"></span>Tableau</div>
+      <div class="legend-row"><span class="swatch" style="background:#f4d35e"></span>Puits de lumière</div>
+      <div class="legend-row"><span class="swatch" style="background:#c98a4b"></span>Zone détente / repos</div>
+      <div class="legend-row"><span class="swatch" style="background:#7fa6c9"></span>Postes de travail (illustratif)</div>
+
+      <h2>Dimensions clés</h2>
+      <div class="dim-row"><span>Longueur</span><b>10,725 m</b></div>
+      <div class="dim-row"><span>Largeur</span><b>6,51 m</b></div>
+      <div class="dim-row"><span>Hauteur</span><b>2,83 m</b></div>
+      <div class="dim-row"><span>Puits n°1 (entrée)</span><b>2,35×1,19 m, H 5,30 m</b></div>
+      <div class="dim-row"><span>Puits n°2 (tableau)</span><b>2,36×1,16 m, H 5,25 m</b></div>
+      <div class="dim-row"><span>Tableau</span><b>3,98×1,205 m</b></div>
+
+      <h2>À vérifier</h2>
+      <div class="note">
+        Version affinée avec ton second croquis : offsets de 2 m / 1,98 m depuis le mur ouest pour les deux puits, zone détente + poste « ordi » calés sur les 3 m et 1,38 m indiqués, puits n°2 repositionné contre le mur du tableau (cohérent avec « proche du tableau »). Deux éléments restent incertains et ne sont pas modélisés : les annotations « H=1,51 » et « 1,75 m » près du mur d'entrée (nature non identifiée — cadre de porte ? placard ?), et l'écart exact entre les deux puits (le croquis mêle plusieurs cotes obliques difficiles à lire). La disposition des 15 postes reste illustrative. Dis-moi ce qu'il faut corriger.
+      </div>
+    </aside>
+  </main>
+</div>
+
+<script>
+(function(){
+  const canvas = document.getElementById('c');
+  const wrap = document.getElementById('canvas-wrap');
+  const labelsLayer = document.getElementById('labels');
+
+  // ---- Room dimensions (meters) ----
+  const ROOM_L = 10.725; // Z axis (length)
+  const ROOM_W = 6.51;   // X axis (width)
+  const ROOM_H = 2.83;   // Y axis (height)
+
+  const scene = new THREE.Scene();
+  scene.background = null;
+
+  const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 100);
+  const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
+
+  const target = new THREE.Vector3(ROOM_W/2, 1.2, ROOM_L/2);
+  let radius = 13, theta = Math.PI*0.28, phi = Math.PI*0.32;
+  function updateCamera(){
+    camera.position.set(
+      target.x + radius*Math.sin(phi)*Math.sin(theta),
+      target.y + radius*Math.cos(phi),
+      target.z + radius*Math.sin(phi)*Math.cos(theta)
+    );
+    camera.lookAt(target);
+  }
+  updateCamera();
+
+  // Lights
+  scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+  const dl = new THREE.DirectionalLight(0xffffff, 0.6);
+  dl.position.set(6, 12, 4);
+  scene.add(dl);
+  const dl2 = new THREE.DirectionalLight(0xffffff, 0.3);
+  dl2.position.set(-6, 6, -4);
+  scene.add(dl2);
+
+  function addEdges(mesh, color){
+    const edges = new THREE.EdgesGeometry(mesh.geometry, 20);
+    const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({color: color||0x555555}));
+    mesh.add(line);
+  }
+
+  // ---- Floor ----
+  const floorGeo = new THREE.PlaneGeometry(ROOM_W, ROOM_L);
+  const floorMat = new THREE.MeshStandardMaterial({color:0xe4e1d8, side:THREE.DoubleSide});
+  const floor = new THREE.Mesh(floorGeo, floorMat);
+  floor.rotation.x = -Math.PI/2;
+  floor.position.set(ROOM_W/2, 0, ROOM_L/2);
+  scene.add(floor);
+
+  const grid = new THREE.GridHelper(Math.max(ROOM_W,ROOM_L)*1.2, 24, 0xbbbbbb, 0xd9d5cb);
+  grid.position.set(ROOM_W/2, 0.002, ROOM_L/2);
+  scene.add(grid);
+
+  // ---- Walls ----
+  function wallPlane(w, h, color, opacity){
+    const g = new THREE.PlaneGeometry(w, h);
+    const m = new THREE.MeshStandardMaterial({color, transparent:true, opacity, side:THREE.DoubleSide, depthWrite:false});
+    const mesh = new THREE.Mesh(g, m);
+    addEdges(mesh, 0x888888);
+    return mesh;
+  }
+
+  // West wall (X=0) - violet, faces SW
+  const wallWest = wallPlane(ROOM_L, ROOM_H, 0x7a5a9e, 0.55);
+  wallWest.rotation.y = Math.PI/2;
+  wallWest.position.set(0, ROOM_H/2, ROOM_L/2);
+  scene.add(wallWest);
+
+  // East wall (X=ROOM_W)
+  const wallEast = wallPlane(ROOM_L, ROOM_H, 0xc9c5bb, 0.28);
+  wallEast.rotation.y = -Math.PI/2;
+  wallEast.position.set(ROOM_W, ROOM_H/2, ROOM_L/2);
+  scene.add(wallEast);
+
+  // South wall (Z=0) - entrance
+  const wallSouth = wallPlane(ROOM_W, ROOM_H, 0xc9c5bb, 0.28);
+  wallSouth.position.set(ROOM_W/2, ROOM_H/2, 0);
+  scene.add(wallSouth);
+
+  // North wall (Z=ROOM_L) - tableau wall
+  const wallNorth = wallPlane(ROOM_W, ROOM_H, 0xc9c5bb, 0.28);
+  wallNorth.position.set(ROOM_W/2, ROOM_H/2, ROOM_L);
+  scene.add(wallNorth);
+
+  // ---- Ceiling (toggle) ----
+  const ceilingGeo = new THREE.PlaneGeometry(ROOM_W, ROOM_L);
+  const ceilingMat = new THREE.MeshStandardMaterial({color:0xf1efe9, transparent:true, opacity:0.22, side:THREE.DoubleSide, depthWrite:false});
+  const ceiling = new THREE.Mesh(ceilingGeo, ceilingMat);
+  ceiling.rotation.x = Math.PI/2;
+  ceiling.position.set(ROOM_W/2, ROOM_H, ROOM_L/2);
+  ceiling.visible = false;
+  scene.add(ceiling);
+
+  // ---- Tableau (board), north wall, centered ----
+  const boardW = 3.98, boardH = 1.205, boardBottom = 0.9;
+  const boardGeo = new THREE.BoxGeometry(boardW, boardH, 0.04);
+  const boardMat = new THREE.MeshStandardMaterial({color:0x2f2f2f});
+  const board = new THREE.Mesh(boardGeo, boardMat);
+  board.position.set(ROOM_W/2, boardBottom+boardH/2, ROOM_L-0.03);
+  addEdges(board, 0x111111);
+  scene.add(board);
+
+  // ---- Entrance door, south wall, west corner ----
+  const doorW=0.9, doorH=2.04;
+  const doorGeo = new THREE.BoxGeometry(doorW, doorH, 0.04);
+  const doorMat = new THREE.MeshStandardMaterial({color:0x8a6d4b});
+  const door = new THREE.Mesh(doorGeo, doorMat);
+  door.position.set(doorW/2+0.05, doorH/2, 0.03);
+  scene.add(door);
+
+  // ---- Zone détente / repos (Z 0 to ~4,38 m, d'après le second croquis : 3 m jusqu'à l'ordi + 1,38 m jusqu'au puits n°1) ----
+  const DETENTE_DEPTH = 4.38;
+  const detenteGeo = new THREE.PlaneGeometry(ROOM_W-0.2, DETENTE_DEPTH);
+  const detenteMat = new THREE.MeshStandardMaterial({color:0xc98a4b, transparent:true, opacity:0.28, side:THREE.DoubleSide});
+  const detente = new THREE.Mesh(detenteGeo, detenteMat);
+  detente.rotation.x = -Math.PI/2;
+  detente.position.set(ROOM_W/2, 0.01, DETENTE_DEPTH/2);
+  scene.add(detente);
+
+  // ---- "ordi" desk on west wall, à 3 m du mur d'entrée (croquis 2) ----
+  const ordiGeo = new THREE.BoxGeometry(0.6, 0.75, 0.5);
+  const ordiMat = new THREE.MeshStandardMaterial({color:0x556070});
+  const ordi = new THREE.Mesh(ordiGeo, ordiMat);
+  ordi.position.set(0.3, 0.375, 3.0);
+  addEdges(ordi, 0x333333);
+  scene.add(ordi);
+
+  // ---- Light wells ----
+  function buildWell(centerX, centerZ, dimX, dimZ, shaftHeight, label){
+    const group = new THREE.Group();
+    // opening marker on ceiling
+    const openGeo = new THREE.PlaneGeometry(dimX, dimZ);
+    const openMat = new THREE.MeshStandardMaterial({color:0xf4d35e, transparent:true, opacity:0.55, side:THREE.DoubleSide, depthWrite:false});
+    const open = new THREE.Mesh(openGeo, openMat);
+    open.rotation.x = Math.PI/2;
+    open.position.set(centerX, ROOM_H+0.005, centerZ);
+    group.add(open);
+
+    // shaft above roof
+    const shaftGeo = new THREE.BoxGeometry(dimX, shaftHeight, dimZ);
+    const shaftMat = new THREE.MeshStandardMaterial({color:0xf4d35e, transparent:true, opacity:0.35, side:THREE.DoubleSide, depthWrite:false});
+    const shaft = new THREE.Mesh(shaftGeo, shaftMat);
+    shaft.position.set(centerX, ROOM_H+shaftHeight/2, centerZ);
+    addEdges(shaft, 0xb08a2e);
+    group.add(shaft);
+
+    // top glazing
+    const glazeGeo = new THREE.PlaneGeometry(dimX, dimZ);
+    const glazeMat = new THREE.MeshStandardMaterial({color:0xfff3c4, transparent:true, opacity:0.7, side:THREE.DoubleSide, emissive:0xffe9a0, emissiveIntensity:0.4});
+    const glaze = new THREE.Mesh(glazeGeo, glazeMat);
+    glaze.rotation.x = Math.PI/2;
+    glaze.position.set(centerX, ROOM_H+shaftHeight, centerZ);
+    group.add(glaze);
+
+    // floor light pool
+    const poolGeo = new THREE.PlaneGeometry(dimX*1.6, dimZ*1.6);
+    const poolMat = new THREE.MeshBasicMaterial({color:0xfff3c4, transparent:true, opacity:0.25, side:THREE.DoubleSide, depthWrite:false});
+    const pool = new THREE.Mesh(poolGeo, poolMat);
+    pool.rotation.x = -Math.PI/2;
+    pool.position.set(centerX, 0.015, centerZ);
+    group.add(pool);
+
+    scene.add(group);
+    return {x:centerX, y:ROOM_H+shaftHeight+0.15, z:centerZ, text:label};
+  }
+
+  // Positions recalées d'après le 2e croquis : offset de 1,98 m / 2 m depuis le mur ouest,
+  // et écart vertical déduit de "1,38 m" (repos → puits n°1) puis "1,76 m" (puits n°1 → puits n°2),
+  // ce qui amène le puits n°2 juste contre le mur du tableau — cohérent avec "proche du tableau".
+  const well1 = buildWell(2.575, 5.555, 1.19, 2.35, 2.47, "Puits n°1 (entrée) — H 5,30 m");
+  const well2 = buildWell(2.58, 9.67, 1.16, 2.36, 2.42, "Puits n°2 (tableau) — H 5,25 m");
+
+  // ---- "70 m²" zone ellipse on floor (illustrative outline spanning both wells) ----
+  (function(){
+    const curve = new THREE.EllipseCurve(2.6, 7.6, 2.6, 3.6, 0, Math.PI*2, false, 0);
+    const pts = curve.getPoints(64).map(p=>new THREE.Vector3(p.x, 0.02, p.y));
+    const geo = new THREE.BufferGeometry().setFromPoints(pts);
+    const mat = new THREE.LineBasicMaterial({color:0x999999});
+    scene.add(new THREE.LineLoop(geo, mat));
+  })();
+
+  // ---- Desks (illustrative arrangement, 15 total) ----
+  const deskGroup = new THREE.Group();
+  const deskGeo = new THREE.BoxGeometry(0.7, 0.75, 0.5);
+  const deskMat = new THREE.MeshStandardMaterial({color:0x7fa6c9});
+  let placed = 0;
+  const rows = [
+    {z: 3.7, xs:[1.0, 2.2, 3.4, 4.6, 5.8]},
+    {z: 6.9, xs:[1.0, 5.6]},
+    {z: 7.9, xs:[1.0, 2.2, 4.9, 5.8]},
+    {z: 9.9, xs:[1.0, 2.2, 3.4, 4.6]},
+  ];
+  rows.forEach(r=>{
+    r.xs.forEach(x=>{
+      if(placed>=15) return;
+      const d = new THREE.Mesh(deskGeo, deskMat);
+      d.position.set(x, 0.375, r.z);
+      addEdges(d, 0x2f4a63);
+      deskGroup.add(d);
+      placed++;
+    });
+  });
+  scene.add(deskGroup);
+
+  // ---- Compass ----
+  const compassEl = document.createElement('div');
+  compassEl.className = 'lbl';
+  compassEl.style.background = 'transparent';
+  compassEl.style.border = 'none';
+  compassEl.style.boxShadow = 'none';
+  compassEl.innerHTML = '<div style="width:46px;height:46px;position:relative;font-size:10px;font-weight:600;transform:rotate(45deg);">' +
+    '<div style="position:absolute;top:0;left:50%;transform:translateX(-50%)">N</div>' +
+    '<div style="position:absolute;bottom:0;left:50%;transform:translateX(-50%)">S</div>' +
+    '<div style="position:absolute;top:50%;right:0;transform:translateY(-50%)">E</div>' +
+    '<div style="position:absolute;top:50%;left:0;transform:translateY(-50%)">O</div>' +
+    '</div>';
+  labelsLayer.appendChild(compassEl);
+  function positionCompass(){
+    compassEl.style.left = '46px';
+    compassEl.style.top = '46px';
+    compassEl.style.transform = 'translate(-50%,-50%)';
+  }
+
+  // ---- Dimension / element labels ----
+  const labelDefs = [
+    {p:new THREE.Vector3(ROOM_W/2, 2.9, -0.4), text:"Entrée / Détente"},
+    {p:new THREE.Vector3(ROOM_W/2, 2.9, ROOM_L+0.4), text:"Tableau"},
+    {p:new THREE.Vector3(-0.5, 1.4, ROOM_L/2), text:"Mur violet (SO)"},
+    {p:new THREE.Vector3(well1.x, well1.y, well1.z), text: well1.text},
+    {p:new THREE.Vector3(well2.x, well2.y, well2.z), text: well2.text},
+  ];
+  const labelEls = labelDefs.map(d=>{
+    const el = document.createElement('div');
+    el.className = 'lbl';
+    el.textContent = d.text;
+    labelsLayer.appendChild(el);
+    return {el, p:d.p};
+  });
+
+  function updateLabels(){
+    const rect = canvas.getBoundingClientRect();
+    labelEls.forEach(l=>{
+      const v = l.p.clone().project(camera);
+      const x = (v.x*0.5+0.5)*rect.width;
+      const y = (-v.y*0.5+0.5)*rect.height;
+      const behind = v.z > 1;
+      l.el.style.display = behind ? 'none' : 'block';
+      l.el.style.left = x+'px';
+      l.el.style.top = y+'px';
+    });
+    positionCompass();
+  }
+
+  // ---- Resize ----
+  function resize(){
+    const w = wrap.clientWidth, h = wrap.clientHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w/h;
+    camera.updateProjectionMatrix();
+  }
+  window.addEventListener('resize', resize);
+
+  // ---- Orbit controls (custom, no external lib) ----
+  let dragging = false, lastX=0, lastY=0;
+  canvas.addEventListener('pointerdown', e=>{
+    dragging = true; lastX=e.clientX; lastY=e.clientY;
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', e=>{
+    if(!dragging) return;
+    const dx = e.clientX-lastX, dy = e.clientY-lastY;
+    lastX=e.clientX; lastY=e.clientY;
+    theta -= dx*0.006;
+    phi -= dy*0.006;
+    phi = Math.max(0.15, Math.min(Math.PI-0.15, phi));
+    updateCamera();
+  });
+  canvas.addEventListener('pointerup', e=>{dragging=false;});
+  canvas.addEventListener('pointercancel', ()=>{dragging=false;});
+  canvas.addEventListener('wheel', e=>{
+    e.preventDefault();
+    radius *= (1 + e.deltaY*0.001);
+    radius = Math.max(4, Math.min(30, radius));
+    updateCamera();
+  }, {passive:false});
+
+  // pinch zoom (basic)
+  let pinchDist = null;
+  canvas.addEventListener('touchmove', e=>{
+    if(e.touches.length===2){
+      const dx = e.touches[0].clientX-e.touches[1].clientX;
+      const dy = e.touches[0].clientY-e.touches[1].clientY;
+      const d = Math.sqrt(dx*dx+dy*dy);
+      if(pinchDist!=null){
+        radius *= (1 + (pinchDist-d)*0.003);
+        radius = Math.max(4, Math.min(30, radius));
+        updateCamera();
+      }
+      pinchDist = d;
+    }
+  }, {passive:true});
+  canvas.addEventListener('touchend', ()=>{pinchDist=null;});
+
+  // ---- Buttons ----
+  const btnCeiling = document.getElementById('btn-ceiling');
+  const btnDesks = document.getElementById('btn-desks');
+  const btnLabels = document.getElementById('btn-labels');
+  const btnReset = document.getElementById('btn-reset');
+  btnCeiling.addEventListener('click', ()=>{
+    ceiling.visible = !ceiling.visible;
+    btnCeiling.classList.toggle('active', ceiling.visible);
+  });
+  btnDesks.addEventListener('click', ()=>{
+    deskGroup.visible = !deskGroup.visible;
+    btnDesks.classList.toggle('active', deskGroup.visible);
+  });
+  btnLabels.addEventListener('click', ()=>{
+    const show = labelsLayer.style.display !== 'none';
+    labelsLayer.style.display = show ? 'none' : 'block';
+    btnLabels.classList.toggle('active', !show);
+  });
+  btnReset.addEventListener('click', ()=>{
+    radius=13; theta=Math.PI*0.28; phi=Math.PI*0.32; updateCamera();
+  });
+
+  // ---- Render loop ----
+  function animate(){
+    requestAnimationFrame(animate);
+    updateLabels();
+    renderer.render(scene, camera);
+  }
+  resize();
+  animate();
+})();
+</script>
+</body>
+</html>
